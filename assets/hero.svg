@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-labelledby="title desc">
+  <title id="title">FERROHEME — Blood-lang × Rust Polyglot Simulation, C-ABI FFI &amp; WebAssembly Arena</title>
+  <desc id="desc">Vector schematic showing Blood-lang and Rust kernels converging across four native and WebAssembly backends with 300/300 bit-exact parity.</desc>
+  <defs>
+    <radialGradient id="bgGlowLeft" cx="18%" cy="20%" r="55%">
+      <stop offset="0%" stop-color="#d9383a" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#101113" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bgGlowRight" cx="85%" cy="78%" r="48%">
+      <stop offset="0%" stop-color="#cf6a28" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#101113" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hemeStream" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#d9383a" stop-opacity="0.95"/>
+      <stop offset="55%" stop-color="#e35648" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#cf6a28" stop-opacity="0.8"/>
+    </linearGradient>
+    <linearGradient id="oxideBand" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#5d6774"/>
+      <stop offset="48%" stop-color="#9e5a2c"/>
+      <stop offset="100%" stop-color="#cf6a28"/>
+    </linearGradient>
+    <clipPath id="vesselClip">
+      <rect x="64" y="254" width="548" height="106" rx="10"/>
+    </clipPath>
+  </defs>
+
+  <!-- Base frame -->
+  <rect width="1200" height="420" rx="14" fill="#101113"/>
+  <rect width="1200" height="420" rx="14" fill="url(#bgGlowLeft)"/>
+  <rect width="1200" height="420" rx="14" fill="url(#bgGlowRight)"/>
+  <rect x="1" y="1" width="1198" height="418" rx="13" fill="none" stroke="#292d33" stroke-width="2"/>
+
+  <!-- Left column: Title & Vessel Schematic -->
+  <g font-family="'Space Grotesk', 'Inter', system-ui, -apple-system, sans-serif">
+    <text x="64" y="72" fill="#cf6a28" font-size="13" font-weight="600" letter-spacing="2.8" font-family="'JetBrains Mono', ui-monospace, monospace">IRON MEETS ICHOR · v0.1.0</text>
+    <text x="62" y="144" fill="#ece8e1" font-size="68" font-weight="700" letter-spacing="-2.4">FERROHEME</text>
+    <text x="64" y="185" fill="#a8adb7" font-size="21" font-weight="400">Blood-lang × Rust polyglot simulation,</text>
+    <text x="64" y="213" fill="#a8adb7" font-size="21" font-weight="400">C-ABI FFI &amp; live WebAssembly parity arena</text>
+  </g>
+
+  <!-- Stylized arterial cross-section illustrating hemocorrode -->
+  <g clip-path="url(#vesselClip)">
+    <rect x="64" y="254" width="548" height="106" fill="#181b20"/>
+    <!-- Iron walls top & bottom -->
+    <rect x="64" y="254" width="548" height="22" fill="url(#oxideBand)" opacity="0.82"/>
+    <rect x="64" y="338" width="548" height="22" fill="url(#oxideBand)" opacity="0.82"/>
+    <!-- Iron baffle plates oxidizing into rust -->
+    <rect x="242" y="272" width="16" height="32" rx="2" fill="#7c8794"/>
+    <rect x="242" y="294" width="16" height="10" rx="2" fill="#cf6a28"/>
+    <rect x="394" y="310" width="16" height="32" rx="2" fill="#7c8794"/>
+    <rect x="394" y="310" width="16" height="11" rx="2" fill="#cf6a28"/>
+    <!-- Pulsatile heme streamlines -->
+    <path d="M 56 306 C 128 286, 178 326, 250 307 C 322 288, 378 322, 456 298 C 520 278, 565 310, 624 298"
+          fill="none" stroke="url(#hemeStream)" stroke-width="18" stroke-linecap="round" opacity="0.88"/>
+    <path d="M 56 322 C 138 308, 196 334, 272 316 C 344 298, 404 282, 480 308 C 538 326, 576 312, 624 318"
+          fill="none" stroke="#d9383a" stroke-width="6" stroke-linecap="round" opacity="0.65"/>
+    <path d="M 56 291 C 122 276, 188 304, 268 290 C 344 277, 420 296, 502 286 C 556 280, 586 288, 624 284"
+          fill="none" stroke="#f07167" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
+    <!-- Downstream oxide flecks -->
+    <circle cx="278" cy="296" r="3" fill="#cf6a28"/>
+    <circle cx="296" cy="291" r="2.2" fill="#e0803c"/>
+    <circle cx="322" cy="299" r="1.8" fill="#cf6a28"/>
+    <circle cx="428" cy="316" r="3.2" fill="#cf6a28"/>
+    <circle cx="452" cy="322" r="2.4" fill="#e0803c"/>
+    <circle cx="478" cy="313" r="1.8" fill="#cf6a28"/>
+  </g>
+  <rect x="64" y="254" width="548" height="106" rx="10" fill="none" stroke="#2d323a" stroke-width="1.5"/>
+  <text x="80" y="382" fill="#818792" font-size="12" font-family="'JetBrains Mono', ui-monospace, monospace">hemocorrode · veinwire · stenosis — pure integer, zero-float parity</text>
+
+  <!-- Right column: 4-Backend Spec Panel -->
+  <rect x="668" y="48" width="468" height="324" rx="12" fill="#17191c" stroke="#292d33" stroke-width="1.5"/>
+  <text x="698" y="88" fill="#979ca6" font-size="12" font-weight="600" letter-spacing="1.8" font-family="'JetBrains Mono', ui-monospace, monospace">FOUR LIVE EXECUTION BACKENDS</text>
+
+  <!-- Row 1 -->
+  <rect x="696" y="108" width="412" height="44" rx="7" fill="#202328"/>
+  <rect x="708" y="124" width="8" height="12" rx="2" fill="#e3955f"/>
+  <text x="728" y="135" fill="#ece8e1" font-size="15" font-weight="600" font-family="'JetBrains Mono', ui-monospace, monospace">rust-native</text>
+  <text x="1092" y="135" fill="#979ca6" font-size="13" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace">static rlib</text>
+
+  <!-- Row 2 -->
+  <rect x="696" y="162" width="412" height="44" rx="7" fill="#202328"/>
+  <rect x="708" y="178" width="8" height="12" rx="2" fill="#eb6a6c"/>
+  <text x="728" y="189" fill="#ece8e1" font-size="15" font-weight="600" font-family="'JetBrains Mono', ui-monospace, monospace">blood-native</text>
+  <text x="1092" y="189" fill="#979ca6" font-size="13" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace">cdylib + trap check</text>
+
+  <!-- Row 3 -->
+  <rect x="696" y="216" width="412" height="44" rx="7" fill="#202328"/>
+  <rect x="708" y="232" width="8" height="12" rx="2" fill="#e3955f"/>
+  <text x="728" y="243" fill="#ece8e1" font-size="15" font-weight="600" font-family="'JetBrains Mono', ui-monospace, monospace">rust-wasm</text>
+  <text x="1092" y="243" fill="#979ca6" font-size="13" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace">30.2 KB raw · 11.9 KB gz</text>
+
+  <!-- Row 4 -->
+  <rect x="696" y="270" width="412" height="44" rx="7" fill="#202328"/>
+  <rect x="708" y="286" width="8" height="12" rx="2" fill="#eb6a6c"/>
+  <text x="728" y="297" fill="#ece8e1" font-size="15" font-weight="600" font-family="'JetBrains Mono', ui-monospace, monospace">blood-wasm</text>
+  <text x="1092" y="297" fill="#67d39e" font-size="13" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace">17.1 KB raw · 7.1 KB gz</text>
+
+  <!-- Summary footer bar -->
+  <line x1="696" y1="330" x2="1108" y2="330" stroke="#292d33" stroke-width="1"/>
+  <text x="698" y="353" fill="#67d39e" font-size="13" font-weight="600" font-family="'JetBrains Mono', ui-monospace, monospace">300 / 300 BIT-EXACT PARITY</text>
+  <text x="1106" y="353" fill="#a8adb7" font-size="13" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace">11.1 ms warm check</text>
+</svg>

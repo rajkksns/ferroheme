@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ferroheme — Blood-lang × Rust Live WebAssembly Arena</title>
+  <meta name="description" content="Interactive 60 FPS WebAssembly simulation comparing freestanding Blood-lang (17.1 KB) and Rust (30.2 KB) kernels side-by-side with live 64-bit FNV-1a parity verification and in-browser benchmarks.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23101113'/%3E%3Cpath d='M16 5C16 5 8 14 8 20a8 8 0 0 0 16 0c0-6-8-15-8-15z' fill='%23d9383a'/%3E%3Cpath d='M16 14a6 6 0 0 0 8 6c0-2-1.5-5-3-7.5A12 12 0 0 1 16 14z' fill='%23cf6a28'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-group">
+        <h1>FERROHEME</h1>
+        <p class="subtitle">Blood-lang × Rust live WebAssembly simulation &amp; parity arena</p>
+      </div>
+      <nav class="header-links" aria-label="Project links">
+        <a href="https://github.com/rajkksns/ferroheme" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/rajkksns/ferroheme/blob/main/BENCHMARKS.md" target="_blank" rel="noopener noreferrer">Benchmarks</a>
+        <a href="https://github.com/rajkksns/ferroheme/releases/tag/v0.1.0" target="_blank" rel="noopener noreferrer">Release v0.1.0</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="arena-section" aria-label="Live dual-engine simulation">
+      <div class="status-strip">
+        <div class="parity-readout">
+          <span id="parity-status" class="status-label status-loading">INITIALIZING WASM</span>
+          <span id="tick-counter" class="mono muted">tick 0</span>
+        </div>
+        <div class="digest-strip mono">
+          <div class="digest-item">
+            <span class="engine-tag tag-blood">blood-wasm</span>
+            <span id="size-blood" class="muted">—</span>
+            <span id="digest-blood" class="digest-value">0x0000000000000000</span>
+            <span id="time-blood-ms" class="timing">—</span>
+          </div>
+          <div class="digest-item">
+            <span class="engine-tag tag-rust">rust-wasm</span>
+            <span id="size-rust" class="muted">—</span>
+            <span id="digest-rust" class="digest-value">0x0000000000000000</span>
+            <span id="time-rust-ms" class="timing">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="canvas-stage">
+        <canvas id="sim-canvas" width="128" height="72" aria-label="Hemocorrode arterial blood flow and iron corrosion simulation canvas"></canvas>
+        <div id="split-caption" class="split-caption hidden mono" aria-hidden="true">
+          <span>blood-wasm</span>
+          <span>rust-wasm</span>
+        </div>
+      </div>
+
+      <div class="controls-bar">
+        <div class="control-group">
+          <button id="btn-toggle-play" type="button" class="btn btn-primary">Pause</button>
+          <button id="btn-step-once" type="button" class="btn">Step</button>
+          <button id="btn-reset" type="button" class="btn">Reset</button>
+        </div>
+
+        <label class="control-field" for="select-preset">
+          <span>Scene</span>
+          <select id="select-preset">
+            <option value="artery">Artery</option>
+            <option value="stenosis">Stenosis Valve</option>
+            <option value="bifurcation">Bifurcation</option>
+            <option value="stent">Iron Stent</option>
+          </select>
+        </label>
+
+        <label class="control-field" for="select-brush">
+          <span>Paint</span>
+          <select id="select-brush">
+            <option value="blood">Arterial Blood</option>
+            <option value="iron">Iron Baffle</option>
+            <option value="rust">Ferric Rust</option>
+            <option value="carve">Carve Lumen</option>
+          </select>
+        </label>
+
+        <label class="control-field" for="select-view-mode">
+          <span>View</span>
+          <select id="select-view-mode">
+            <option value="composite">Composite</option>
+            <option value="split">Split (Blood | Rust)</option>
+            <option value="oxide">Oxide Front</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="legend-bar">
+        <div class="legend-items">
+          <span class="legend-item"><i class="swatch swatch-heme"></i>Oxygenated Heme</span>
+          <span class="legend-item"><i class="swatch swatch-iron"></i>Structural Iron</span>
+          <span class="legend-item"><i class="swatch swatch-rust"></i>Ferric Oxide (Rust)</span>
+        </div>
+        <div class="legend-metrics mono muted" id="channel-stats">heme — · iron — · rust —</div>
+      </div>
+    </section>
+
+    <section class="bench-section" aria-labelledby="bench-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="bench-heading">In-Browser Wasm Benchmark</h2>
+          <p class="section-desc">
+            Runs all three freestanding kernels directly in your browser&apos;s WebAssembly engine,
+            measuring median and mean execution latency while verifying identical 64-bit FNV-1a digests.
+          </p>
+        </div>
+        <button id="btn-run-bench" type="button" class="btn btn-accent">Run Benchmarks</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="bench-table">
+          <thead>
+            <tr>
+              <th>Workload</th>
+              <th>blood-wasm (median / mean)</th>
+              <th>rust-wasm (median / mean)</th>
+              <th>Digest Parity</th>
+            </tr>
+          </thead>
+          <tbody id="bench-tbody">
+            <tr class="empty-row">
+              <td colspan="4" class="muted">Click &ldquo;Run Benchmarks&rdquo; to execute <code>hemocorrode</code>, <code>veinwire</code>, and <code>stenosis</code> locally in WebAssembly.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p id="bench-note" class="bench-note mono muted"></p>
+    </section>
+
+    <section class="about-section" aria-label="Architecture notes">
+      <div class="about-grid">
+        <article class="note-card">
+          <h3>Zero-Lifetime Blood vs. Rust <code>&apos;a</code></h3>
+          <p>
+            Both modules expose the exact same three freestanding C/Wasm entry points with zero imports:
+            <code>fh_hemocorrode_step</code>, <code>fh_veinwire_scan</code>, and <code>fh_stenosis_route</code>.
+            Every simulation frame feeds both engines independently and asserts bit-exact output digests.
+          </p>
+        </article>
+        <article class="note-card">
+          <h3>Why Integer Cellular Dynamics?</h3>
+          <p>
+            Pure fixed-point integer math eliminates floating-point rounding drift between
+            x86-64 native, Linux <code>cdylib</code>, and WebAssembly—guaranteeing identical rust propagation
+            and telemetry checksums across all four backends.
+          </p>
+        </article>
+        <article class="note-card">
+          <h3>Drag Across the Vessel</h3>
+          <p>
+            Click or drag on the canvas to weld new iron baffles, inject oxygenated arterial pulses,
+            seed rust corrosion fronts, or carve bypass channels and watch both engines stay locked in parity.
+          </p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner mono muted">
+      <span>MIT License · Built with blood 0.0.28 &amp; rustc 1.100</span>
+      <span><a href="https://github.com/rajkksns/ferroheme" target="_blank" rel="noopener noreferrer">github.com/rajkksns/ferroheme</a></span>
+    </div>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>

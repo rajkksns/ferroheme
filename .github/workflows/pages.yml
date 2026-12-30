@@ -1,0 +1,55 @@
+name: Deploy Live Wasm Arena
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install lld (wasm-ld)
+        run: sudo apt-get update && sudo apt-get install -y lld
+
+      - name: Install Rust wasm32 target
+        run: rustup target add wasm32-unknown-unknown
+
+      - name: Install Blood toolchain
+        run: |
+          curl -fsSL https://blood-lang.org/install.sh | sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - name: Build Blood & Rust WebAssembly modules
+        run: ./scripts/build_artifacts.sh
+
+      - name: Assemble GitHub Pages site
+        run: |
+          mkdir -p _site
+          cp web/* _site/
+          cp artifacts/ferroheme_blood.wasm artifacts/ferroheme_rust.wasm _site/
+          touch _site/.nojekyll
+          ls -lh _site/
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

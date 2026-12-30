@@ -1,4 +1,15 @@
-# ferroheme
+<p align="center">
+  <img src="assets/hero.svg" alt="FERROHEME — Blood-lang × Rust Polyglot Simulation, C-ABI FFI &amp; WebAssembly Arena" width="100%" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/rajkksns/ferroheme/actions/workflows/ci.yml"><img src="https://github.com/rajkksns/ferroheme/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://rajkksns.github.io/ferroheme/"><img src="https://img.shields.io/badge/live%20demo-WebAssembly%20Arena-d9383a" alt="Live Wasm Arena" /></a>
+  <a href="https://github.com/rajkksns/ferroheme/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/release-v0.1.0-cf6a28" alt="Release v0.1.0" /></a>
+  <img src="https://img.shields.io/badge/blood-0.0.28-eb6a6c" alt="Blood 0.0.28" />
+  <img src="https://img.shields.io/badge/rust-1.100%2B-e3955f" alt="Rust 1.100+" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3ba776" alt="MIT License" /></a>
+</p>
 
 **Iron meets Ichor** — a polyglot **Blood-lang × Rust** simulation, C-ABI FFI, and WebAssembly hot-reload arena.
 
@@ -8,6 +19,15 @@
 2. **`blood-native`** — dynamic C-ABI calls into `libferroheme_blood.so` (`libloading` + `blood_last_trap_code()` verification)
 3. **`rust-wasm`** — freestanding `ferroheme_rust.wasm` hosted in `wasmi` with deterministic fuel metering
 4. **`blood-wasm`** — freestanding `ferroheme_blood.wasm` hosted in `wasmi` with deterministic fuel metering and live hot-swap
+
+## Try It Live in Your Browser
+
+Open the **[Live WebAssembly Arena → `rajkksns.github.io/ferroheme`](https://rajkksns.github.io/ferroheme/)** (zero installs):
+
+- Runs the real compiled **`ferroheme_blood.wasm` (17.1 KB)** and **`ferroheme_rust.wasm` (30.2 KB)** modules side-by-side at 60 FPS on HTML5 `<canvas>`
+- Click and drag to **inject arterial blood, weld iron baffles, seed ferric rust, or carve bypass channels** across 4 presets (`Artery`, `Stenosis Valve`, `Bifurcation`, `Iron Stent`)
+- Switch to **Split (`Blood | Rust`)** view to visually verify identical frames while 64-bit FNV-1a digests check **bit-exact parity every tick**
+- Click **Run Benchmarks** to execute `hemocorrode`, `veinwire`, and `stenosis` in your browser's own WebAssembly engine
 
 ---
 
@@ -184,14 +204,21 @@ cargo run --release -p ferroheme-cli -- bench --iters 100 --markdown BENCHMARKS.
 
 ```text
 ferroheme/
+├── assets/hero.svg              # Vector hero visual for README
 ├── blood/                       # Blood-lang package (`ferroheme_blood`) + inline tests
 │   ├── package.blood
 │   └── ferroheme_blood.blood
 ├── crates/
 │   ├── ferroheme-kernels/       # Zero-dependency Rust crate (`rlib` + `cdylib` Wasm)
 │   └── ferroheme-cli/           # Rust host: `libloading`, `wasmi`, renderer, bench & watcher
+├── web/                         # Live browser Wasm arena deployed to GitHub Pages
+│   ├── index.html
+│   ├── styles.css
+│   └── app.js
 ├── scripts/build_artifacts.sh   # Builds all native & Wasm artifacts into `artifacts/`
-├── .github/workflows/ci.yml     # End-to-end CI (Blood + Rust + 4-backend parity + hot-reload)
+├── .github/workflows/
+│   ├── ci.yml                   # End-to-end CI (Blood + Rust + 4-backend parity + hot-reload)
+│   └── pages.yml                # Builds both .wasm modules & deploys GitHub Pages
 ├── BENCHMARKS.md                # Generated benchmark numbers from this host
 └── LICENSE                      # MIT
 ```
