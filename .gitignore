@@ -1,0 +1,16 @@
+# Build & toolchain outputs
+/target/
+/artifacts/
+.blood/
+*.so
+*.dylib
+*.dll
+*.wasm
+*.a
+*.o
+
+# Editor & OS files
+.DS_Store
+*.swp
+.idea/
+.vscode/

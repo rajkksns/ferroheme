@@ -1,0 +1,17 @@
+[package]
+name = "ferroheme-cli"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Polyglot Blood-lang x Rust host arena: parity checks, live Wasm hot-reload, simulation & benchmarks"
+
+[[bin]]
+name = "ferroheme"
+path = "src/main.rs"
+
+[dependencies]
+ferroheme-kernels = { path = "../ferroheme-kernels" }
+clap = { version = "4", features = ["derive"] }
+libloading = "0.9"
+wasmi = { version = "2", features = ["simd"] }
+flate2 = "1"

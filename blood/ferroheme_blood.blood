@@ -1,0 +1,516 @@
+/// Ferroheme Blood-lang compute kernels:
+/// 1. `fh_hemocorrode_step`: 2D arterial flow & iron oxidation cellular automaton
+/// 2. `fh_veinwire_scan`: zero-copy binary telemetry parser with lifetime-free slices
+/// 3. `fh_stenosis_route`: CSR + binary min-heap vascular Dijkstra shortest path
+///
+/// Also includes a typed-effect showcase (`TelemetryClock`, `EmptyStream`, `stamped_scan`)
+/// demonstrating Blood's compile-time service injection (`needs`/`provide`) and typed failures.
+namespace ferroheme_blood
+
+pub const FNV_OFFSET: u64 = 14_695_981_039_346_656_037
+pub const FNV_PRIME: u64 = 1_099_511_628_211
+pub const INF_DIST: u32 = 4_294_967_295
+
+// --- Deterministic hashing & little-endian byte helpers ---
+
+@overflow(wrap)
+pub fn fnv1a_feed(h: u64, data: [u8], start: u64, end: u64) -> u64 {
+    let acc = h
+    let i = start
+    while i < end {
+        acc = (acc ^ data[i].to_u64()).wrapping_mul(FNV_PRIME)
+        i += 1
+    }
+    acc
+}
+
+pub fn fnv1a_64(data: [u8]) -> u64 {
+    fnv1a_feed(FNV_OFFSET, data, 0, data.len())
+}
+
+pub fn read_u16_le(data: [u8], off: u64) -> u16 {
+    data[off].to_u16() | (data[off + 1].to_u16() << 8)
+}
+
+pub fn read_u32_le(data: [u8], off: u64) -> u32 {
+    data[off].to_u32()
+        | (data[off + 1].to_u32() << 8)
+        | (data[off + 2].to_u32() << 16)
+        | (data[off + 3].to_u32() << 24)
+}
+
+pub fn push_u32_le(mut out: Vec<u8>, v: u32) {
+    out.push((v & 255).to_u8())
+    out.push(((v >> 8) & 255).to_u8())
+    out.push(((v >> 16) & 255).to_u8())
+    out.push(((v >> 24) & 255).to_u8())
+}
+
+pub fn push_u64_le(mut out: Vec<u8>, v: u64) {
+    out.push((v & 255).to_u8())
+    out.push(((v >> 8) & 255).to_u8())
+    out.push(((v >> 16) & 255).to_u8())
+    out.push(((v >> 24) & 255).to_u8())
+    out.push(((v >> 32) & 255).to_u8())
+    out.push(((v >> 40) & 255).to_u8())
+    out.push(((v >> 48) & 255).to_u8())
+    out.push(((v >> 56) & 255).to_u8())
+}
+
+priv fn min_u32(a: u32, b: u32) -> u32 {
+    if a < b { a } else { b }
+}
+
+priv fn clamp_u32_255(v: u32) -> u32 {
+    if v > 255 { 255 } else { v }
+}
+
+priv fn clamp_i32_255(v: i32) -> u32 {
+    if v < 0 { 0 } else if v > 255 { 255 } else { v.to_u32() }
+}
+
+// --- Workload 1: Hemocorrode (2D arterial blood flow & iron oxidation CA) ---
+
+pub fn hemocorrode_step(src: [u8], mut dst: [u8], width: u32, height: u32, tick: u32) -> u64 {
+    if width == 0 || height == 0 {
+        return FNV_OFFSET
+    }
+    let w = width.to_u64()
+    let h = height.to_u64()
+    let total = w * h * 4
+    if src.len() < total || dst.len() < total {
+        return FNV_OFFSET
+    }
+
+    let out = Vec.with_capacity<u8>(total)
+    let is_pulse = (tick & 15) == 0
+    let y: u64 = 0
+    while y < h {
+        let up = (y + h - 1) % h
+        let down = (y + 1) % h
+        let row = y * w
+        let row_u = up * w
+        let row_d = down * w
+        let x: u64 = 0
+        while x < w {
+            let left = (x + w - 1) % w
+            let right = (x + 1) % w
+
+            let idx_c = (row + x) * 4
+            let idx_l = (row + left) * 4
+            let idx_r = (row + right) * 4
+            let idx_u = (row_u + x) * 4
+            let idx_d = (row_d + x) * 4
+
+            let heme_c = src[idx_c].to_u32()
+            let oxy_c = src[idx_c + 1].to_u32()
+            let iron_c = src[idx_c + 2].to_u32()
+            let rust_c = src[idx_c + 3].to_u32()
+
+            let heme_l = src[idx_l].to_u32()
+            let oxy_l = src[idx_l + 1].to_u32()
+            let rust_l = src[idx_l + 3].to_u32()
+
+            let heme_r = src[idx_r].to_u32()
+            let oxy_r = src[idx_r + 1].to_u32()
+
+            let heme_u = src[idx_u].to_u32()
+            let oxy_u = src[idx_u + 1].to_u32()
+
+            let heme_d = src[idx_d].to_u32()
+            let oxy_d = src[idx_d + 1].to_u32()
+
+            let inject = is_pulse && x == 0 && iron_c < 128
+            let pulse_heme: u32 = if inject { 48 } else { 0 }
+            let pulse_oxy: u32 = if inject { 120 } else { 0 }
+
+            let adv_heme = clamp_u32_255((3 * heme_l + 2 * heme_c + heme_r + heme_u + heme_d) / 8 + pulse_heme)
+            let avg_oxy = clamp_u32_255((2 * oxy_l + 2 * oxy_c + oxy_r + oxy_u + oxy_d + pulse_oxy) / 7)
+
+            let wall = (iron_c + rust_c) / 2
+            let flow_heme = if wall > 140 { (adv_heme * (255 - wall)) / 255 } else { adv_heme }
+
+            let raw_react = (iron_c * avg_oxy * (32 + (flow_heme / 2))) >> 15
+            let react = min_u32(raw_react, min_u32(iron_c, avg_oxy))
+
+            let next_iron = iron_c - react
+            let rust_erosion = (rust_c * flow_heme) >> 10
+            let upstream_carry = (rust_l * heme_l) >> 10
+
+            let next_rust = clamp_i32_255(rust_c.to_i32() + react.to_i32() + upstream_carry.to_i32() - rust_erosion.to_i32())
+            let next_oxy = clamp_i32_255(avg_oxy.to_i32() - react.to_i32() + (flow_heme >> 4).to_i32())
+            let next_heme = clamp_i32_255(flow_heme.to_i32() - (react >> 2).to_i32())
+
+            out.push(next_heme.to_u8())
+            out.push(next_oxy.to_u8())
+            out.push(next_iron.to_u8())
+            out.push(next_rust.to_u8())
+            x += 1
+        }
+        y += 1
+    }
+
+    let _ = std.slice.copy_bytes(mut dst, out)
+    fnv1a_64(out)
+}
+
+@export("fh_hemocorrode_step")
+pub fn export_hemocorrode_step(src: [u8], mut dst: [u8], width: u32, height: u32, tick: u32) -> u64 {
+    hemocorrode_step(src, mut dst, width, height, tick)
+}
+
+// --- Workload 2: Veinwire (zero-copy telemetry parser, NO `'a` lifetime annotations!) ---
+
+/// Selects the higher-scoring borrowed byte slice without any `'a` lifetime parameters.
+/// Blood's ownership checker infers that the returned slice originates from `cur` or `cand`.
+pub fn dominant_slice(cur: [u8], cur_score: u64, cand: [u8], cand_score: u64) -> [u8] {
+    if cand_score > cur_score { cand } else { cur }
+}
+
+priv fn has_fh01_magic(data: [u8], pos: u64) -> bool {
+    data[pos] == 'F' && data[pos + 1] == 'H' && data[pos + 2] == '0' && data[pos + 3] == '1'
+}
+
+pub fn veinwire_scan(stream: [u8], mut report: [u8]) -> u64 {
+    if report.len() < 64 {
+        return FNV_OFFSET
+    }
+    let n = stream.len()
+    let pos: u64 = 0
+    let valid: u64 = 0
+    let corrupt: u64 = 0
+    let sum_readings: u64 = 0
+    let max_reading: u64 = 0
+    let critical: u64 = 0
+    let total_payload: u64 = 0
+    let dom_key: [u8] = stream[0..0]
+
+    while pos < n {
+        if pos + 16 > n || !has_fh01_magic(stream, pos) {
+            corrupt += 1
+            let scan = pos + 1
+            while scan < n && stream[scan] != 'F' {
+                scan += 1
+            }
+            pos = scan
+        } else {
+            let kind = stream[pos + 4]
+            let flags = stream[pos + 5]
+            let key_len = read_u16_le(stream, pos + 6).to_u64()
+            let val_len = read_u16_le(stream, pos + 8).to_u64()
+            let reading = read_u16_le(stream, pos + 10).to_u64()
+            let expected_tag = read_u32_le(stream, pos + 12)
+            let frame_end = pos + 16 + key_len + val_len
+
+            if frame_end > n {
+                corrupt += 1
+                pos += 4
+            } else {
+                let h = fnv1a_feed(FNV_OFFSET, stream, pos, pos + 12)
+                let computed = (fnv1a_feed(h, stream, pos + 16, frame_end) & 4_294_967_295).to_u32()
+                if computed != expected_tag {
+                    corrupt += 1
+                    pos += 4
+                } else {
+                    let key_slice = stream[pos + 16..pos + 16 + key_len]
+                    valid += 1
+                    sum_readings += reading
+                    total_payload += val_len
+                    if (flags & 1) != 0 || (kind == 2 && reading < 70) || (kind == 3 && reading > 500) {
+                        critical += 1
+                    }
+                    dom_key = dominant_slice(dom_key, max_reading, key_slice, reading)
+                    if reading > max_reading {
+                        max_reading = reading
+                    }
+                    pos = frame_end
+                }
+            }
+        }
+    }
+
+    let dom_fnv = fnv1a_64(dom_key)
+    let out = Vec.with_capacity<u8>(64)
+    push_u64_le(mut out, valid)
+    push_u64_le(mut out, corrupt)
+    push_u64_le(mut out, sum_readings)
+    push_u64_le(mut out, max_reading)
+    push_u64_le(mut out, critical)
+    push_u64_le(mut out, dom_fnv)
+    push_u64_le(mut out, dom_key.len())
+    push_u64_le(mut out, total_payload)
+    let _ = std.slice.copy_bytes(mut report, out)
+    fnv1a_64(out)
+}
+
+@export("fh_veinwire_scan")
+pub fn export_veinwire_scan(stream: [u8], mut report: [u8]) -> u64 {
+    veinwire_scan(stream, mut report)
+}
+
+// --- Workload 3: Stenosis Route (CSR + binary min-heap Dijkstra) ---
+
+priv fn heap_push(mut heap: Vec<u64>, entry: u64) {
+    let idx = heap.len()
+    heap.push(entry)
+    while idx > 0 {
+        let parent = (idx - 1) / 2
+        let pv = heap[parent]
+        if pv <= entry {
+            break
+        }
+        heap.items.set(idx, pv)
+        heap.items.set(parent, entry)
+        idx = parent
+    }
+}
+
+priv fn heap_pop(mut heap: Vec<u64>) -> u64 {
+    let top = heap[0]
+    let last_idx = heap.len() - 1
+    let last = heap[last_idx]
+    let _ = heap.pop() ?? 0
+    if last_idx > 0 {
+        heap.items.set(0, last)
+        let n = heap.len()
+        let idx: u64 = 0
+        while true {
+            let left = idx * 2 + 1
+            if left >= n {
+                break
+            }
+            let right = left + 1
+            let smallest = if right < n && heap[right] < heap[left] { right } else { left }
+            if heap[idx] <= heap[smallest] {
+                break
+            }
+            let tmp = heap[idx]
+            heap.items.set(idx, heap[smallest])
+            heap.items.set(smallest, tmp)
+            idx = smallest
+        }
+    }
+    top
+}
+
+pub fn stenosis_route(graph: [u8], mut out_dist: [u8], node_count: u32, src_node: u32) -> u64 {
+    let n = node_count.to_u64()
+    if out_dist.len() < n * 4 {
+        return FNV_OFFSET
+    }
+    if n == 0 {
+        return FNV_OFFSET
+    }
+
+    let head = Vec.with_capacity<u32>(n)
+    let dist = Vec.with_capacity<u32>(n)
+    let i: u64 = 0
+    while i < n {
+        head.push(INF_DIST)
+        dist.push(INF_DIST)
+        i += 1
+    }
+
+    let edge_count = graph.len() / 12
+    let edge_next = Vec.with_capacity<u32>(edge_count)
+    let edge_to = Vec.with_capacity<u32>(edge_count)
+    let edge_cost = Vec.with_capacity<u32>(edge_count)
+
+    let e: u64 = 0
+    while e < edge_count {
+        let base = e * 12
+        let from = read_u32_le(graph, base)
+        let to = read_u32_le(graph, base + 4)
+        let cost = read_u32_le(graph, base + 8)
+        if from < node_count && to < node_count {
+            let eid = edge_to.len().to_u32()
+            edge_next.push(head[from.to_u64()])
+            edge_to.push(to)
+            edge_cost.push(cost)
+            head.items.set(from.to_u64(), eid)
+        }
+        e += 1
+    }
+
+    if src_node < node_count {
+        let heap = Vec.with_capacity<u64>(edge_to.len() + 1)
+        dist.items.set(src_node.to_u64(), 0)
+        heap_push(mut heap, src_node.to_u64())
+
+        while heap.len() > 0 {
+            let item = heap_pop(mut heap)
+            let d = (item >> 32).to_u32()
+            let u = (item & 4_294_967_295).to_u32()
+            if d == dist[u.to_u64()] {
+                let ei = head[u.to_u64()]
+                while ei != INF_DIST {
+                    let eu = ei.to_u64()
+                    let v = edge_to[eu]
+                    let cand = d.to_u64() + edge_cost[eu].to_u64()
+                    let nd = if cand >= 4_294_967_295 { 4_294_967_294u32 } else { cand.to_u32() }
+                    if nd < dist[v.to_u64()] {
+                        dist.items.set(v.to_u64(), nd)
+                        heap_push(mut heap, (nd.to_u64() << 32) | v.to_u64())
+                    }
+                    ei = edge_next[eu]
+                }
+            }
+        }
+    }
+
+    let out = Vec.with_capacity<u8>(n * 4)
+    let j: u64 = 0
+    while j < n {
+        push_u32_le(mut out, dist[j])
+        j += 1
+    }
+    let _ = std.slice.copy_bytes(mut out_dist, out)
+    fnv1a_64(out)
+}
+
+@export("fh_stenosis_route")
+pub fn export_stenosis_route(graph: [u8], mut out_dist: [u8], node_count: u32, src_node: u32) -> u64 {
+    stenosis_route(graph, mut out_dist, node_count, src_node)
+}
+
+// --- Blood Typed-Effects & Capability Injection Showcase ---
+
+pub service TelemetryClock {
+    fn now_ms() -> u64;
+}
+
+pub layer TelemetryClock.Fixed: TelemetryClock {
+    fn now_ms() -> u64 { 1_735_574_400_000 }
+}
+
+@derive(Copy, Eq)
+pub struct EmptyStream {}
+
+/// Returns `(timestamp_ms, report_digest)` using explicit typed effects (`needs` + `fails`).
+pub fn stamped_scan(stream: [u8]) -> (u64, u64) needs { TelemetryClock } fails { EmptyStream } {
+    if stream.len() == 0 {
+        fail EmptyStream {}
+    }
+    let ts = TelemetryClock.now_ms()
+    let buf: [u8; 64] = [0; 64]
+    let digest = veinwire_scan(stream, mut buf)
+    (ts, digest)
+}
+
+// --- Inline Blood tests ---
+
+priv fn make_frame(kind: u8, flags: u8, reading: u16, key: [u8], val: [u8]) -> Vec<u8> {
+    let f = Vec.with_capacity<u8>(16 + key.len() + val.len())
+    f.push('F')
+    f.push('H')
+    f.push('0')
+    f.push('1')
+    f.push(kind)
+    f.push(flags)
+    f.push((key.len() & 255).to_u8())
+    f.push(((key.len() >> 8) & 255).to_u8())
+    f.push((val.len() & 255).to_u8())
+    f.push(((val.len() >> 8) & 255).to_u8())
+    f.push((reading & 255).to_u8())
+    f.push(((reading >> 8) & 255).to_u8())
+    let h = fnv1a_feed(FNV_OFFSET, f, 0, 12)
+    h = fnv1a_feed(h, key, 0, key.len())
+    h = fnv1a_feed(h, val, 0, val.len())
+    push_u32_le(mut f, (h & 4_294_967_295).to_u32())
+    let i: u64 = 0
+    while i < key.len() {
+        f.push(key[i])
+        i += 1
+    }
+    let j: u64 = 0
+    while j < val.len() {
+        f.push(val[j])
+        j += 1
+    }
+    f
+}
+
+test "dominant_slice selects higher-scoring borrowed view without lifetimes" {
+    let a = b"aorta"
+    let b = b"carotid"
+    let pick = dominant_slice(a, 120, b, 240)
+    assert pick.len() == 7 && pick[0] == 'c'
+    let keep = dominant_slice(a, 300, b, 240)
+    assert keep.len() == 5 && keep[0] == 'a'
+}
+
+test "hemocorrode_step oxidizes iron when oxygenated blood flows" {
+    // 2x2 grid: all cells have heme=180, oxy=200, iron=180, rust=10
+    let src: [u8; 16] = [
+        180, 200, 180, 10,
+        180, 200, 180, 10,
+        180, 200, 180, 10,
+        180, 200, 180, 10,
+    ]
+    let dst: [u8; 16] = [0; 16]
+    let digest = hemocorrode_step(src, mut dst, 2, 2, 0)
+    assert digest != FNV_OFFSET
+    assert dst[2] < 180
+    assert dst[3] > 10
+}
+
+test "veinwire_scan parses valid frames and recovers past noise" {
+    let f1 = make_frame(1, 0, 120, b"aorta", b"ok")
+    let f2 = make_frame(3, 0, 620, b"iliac.l", b"warn")
+    let stream = Vec.with_capacity<u8>(64)
+    stream.push('X')
+    stream.push('Y')
+    let i: u64 = 0
+    while i < f1.len() {
+        stream.push(f1[i])
+        i += 1
+    }
+    let j: u64 = 0
+    while j < f2.len() {
+        stream.push(f2[j])
+        j += 1
+    }
+    let report: [u8; 64] = [0; 64]
+    let digest = veinwire_scan(stream, mut report)
+    assert digest != FNV_OFFSET
+    // valid=2, corrupt=1, max_reading=620, critical=1
+    assert report[0] == 2
+    assert report[8] == 1
+    assert report[24] == 108 && report[25] == 2
+    assert report[32] == 1
+    assert report[48] == 7
+}
+
+test "stenosis_route computes shortest weighted paths" {
+    let graph = Vec.with_capacity<u8>(36)
+    // 0 -> 1 (cost 10), 1 -> 2 (cost 5), 0 -> 2 (cost 25)
+    push_u32_le(mut graph, 0)
+    push_u32_le(mut graph, 1)
+    push_u32_le(mut graph, 10)
+    push_u32_le(mut graph, 1)
+    push_u32_le(mut graph, 2)
+    push_u32_le(mut graph, 5)
+    push_u32_le(mut graph, 0)
+    push_u32_le(mut graph, 2)
+    push_u32_le(mut graph, 25)
+
+    let out: [u8; 16] = [0; 16]
+    let digest = stenosis_route(graph, mut out, 4, 0)
+    assert digest != FNV_OFFSET
+    assert read_u32_le(out, 0) == 0
+    assert read_u32_le(out, 4) == 10
+    assert read_u32_le(out, 8) == 15
+    assert read_u32_le(out, 12) == INF_DIST
+}
+
+test "stamped_scan wires TelemetryClock effect and typed failure" {
+    let frame = make_frame(1, 0, 95, b"radial", b"x")
+    provide { TelemetryClock.Fixed } {
+        let (ts, digest) = stamped_scan(frame)?
+        assert ts == 1_735_574_400_000
+        assert digest != FNV_OFFSET
+        let empty: [u8; 0] = []
+        let failed = (stamped_scan(empty) catch { EmptyStream {} => (0u64, 0u64) }).0 == 0
+        assert failed
+    }
+}

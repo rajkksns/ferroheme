@@ -1,0 +1,9 @@
+[package]
+name = "ferroheme-kernels"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Zero-dependency Rust compute kernels mirrored bit-for-bit with Blood-lang"
+
+[lib]
+crate-type = ["rlib", "cdylib"]

@@ -1,0 +1,4 @@
+Package {
+    name: "ferroheme_blood"
+    ffi: Ffi { symbols: ["fh_*"] }
+}
