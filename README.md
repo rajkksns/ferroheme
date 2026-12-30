@@ -7,6 +7,7 @@
   <a href="https://rajkksns.github.io/ferroheme/"><img src="https://img.shields.io/badge/live%20demo-WebAssembly%20Arena-d9383a" alt="Live Wasm Arena" /></a>
   <a href="https://github.com/rajkksns/ferroheme/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/release-v0.1.0-cf6a28" alt="Release v0.1.0" /></a>
   <img src="https://img.shields.io/badge/blood-0.0.28-eb6a6c" alt="Blood 0.0.28" />
+  <a href="https://awesome-blood.com/"><img src="https://awesome-blood.com/badges/written-in-blood-dark.svg" alt="Written in Blood" /></a>
   <img src="https://img.shields.io/badge/rust-1.100%2B-e3955f" alt="Rust 1.100+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3ba776" alt="MIT License" /></a>
 </p>
